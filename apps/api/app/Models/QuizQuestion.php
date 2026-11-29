@@ -13,6 +13,7 @@ class QuizQuestion extends Model
     protected $fillable = [
         'quiz_id',
         'question_text',
+        'image_path',
         'options',
         'correct_answer',
         'explanation',

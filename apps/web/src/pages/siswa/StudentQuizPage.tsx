@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Swal from 'sweetalert2';
-import { api } from '@lms/shared';
+import { api, formatStorageUrl } from '@lms/shared';
 import { useAuth } from '../../App';
 
 import Icon from '../../components/Icon';
@@ -16,12 +16,14 @@ function QuizStageIllustration({
   quizTitle,
   points,
   isAnswered,
+  compact = false,
 }: {
   questionIndex: number;
   topicTitle?: string;
   quizTitle?: string;
   points: number;
   isAnswered: boolean;
+  compact?: boolean;
 }) {
   const themeIndex = questionIndex % 4;
 
@@ -56,9 +58,10 @@ function QuizStageIllustration({
 
   return (
     <div
-      className={`relative w-full h-[255px] sm:h-[285px] bg-gradient-to-b ${currentTheme.skyGradient} overflow-hidden select-none`}
+      className={`relative w-full ${compact ? 'h-[168px] sm:h-[178px]' : 'h-[255px] sm:h-[285px]'} bg-gradient-to-b ${currentTheme.skyGradient} overflow-hidden select-none transition-all duration-300`}
     >
       {/* Background Illustrated Forest & Code Elements SVG */}
+      {!compact && (
       <svg
         viewBox="0 0 400 260"
         preserveAspectRatio="xMidYMid slice"
@@ -169,6 +172,14 @@ function QuizStageIllustration({
         {/* Foreground Grass Silhouette */}
         <path d="M0,225 Q120,202 260,218 T400,212 L400,260 L0,260 Z" fill="url(#foliageFront)" />
       </svg>
+      )}
+
+      {compact && (
+        <div className="absolute inset-0 pointer-events-none opacity-20">
+          <div className="absolute -top-10 -left-10 w-44 h-44 rounded-full bg-amber-300 blur-3xl" />
+          <div className="absolute -bottom-10 -right-10 w-44 h-44 rounded-full bg-emerald-300 blur-3xl" />
+        </div>
+      )}
 
       {/* Bottom Floating Context Pills (Quiz Topic, Points & Integrity Status) */}
       <div className="absolute bottom-10 left-4 right-4 z-10 flex flex-wrap items-center justify-between gap-2">
@@ -206,6 +217,7 @@ export default function StudentQuizPage() {
 
   // Native <dialog> ref for Daftar Soal modal
   const drawerDialogRef = useRef<HTMLDialogElement>(null);
+  const [zoomedImageUrl, setZoomedImageUrl] = useState<string | null>(null);
 
   // Anti-Cheating, Persistent Session & Integrity Refs
   const [violationCount, setViolationCount] = useState(0);
@@ -799,13 +811,14 @@ export default function StudentQuizPage() {
           </div>
         </header>
 
-        {/* ─── Top Illustrated Hero Stage ─── */}
+        {/* ─── Top Illustrated Hero Stage (Otomatis ringkas saat soal memiliki gambar) ─── */}
         <QuizStageIllustration
           questionIndex={activeQuestionIndex}
           topicTitle={quiz.topic_title}
           quizTitle={quiz.title}
           points={activeQuestion.points}
           isAnswered={Boolean(answers[activeQuestion.id])}
+          compact={Boolean(activeQuestion.image_path)}
         />
 
         {/* ─── Bottom White Rounded Card Sheet (Mirip Gambar 1) ─── */}
@@ -817,6 +830,28 @@ export default function StudentQuizPage() {
                 Pertanyaan #{activeQuestionIndex + 1}
               </span>
             </div>
+
+            {/* Optional Question Image (tampil utuh di atas soal + bisa diketuk untuk perbesar) */}
+            {activeQuestion.image_path && (
+              <div className="mb-4">
+                <button
+                  type="button"
+                  onClick={() => setZoomedImageUrl(formatStorageUrl(activeQuestion.image_path))}
+                  className="group relative w-full rounded-2xl overflow-hidden border border-slate-200 bg-slate-50 p-2 flex items-center justify-center cursor-zoom-in shadow-2xs hover:border-amber-400 transition-colors"
+                  aria-label="Perbesar gambar soal"
+                >
+                  <img
+                    src={formatStorageUrl(activeQuestion.image_path)}
+                    alt={`Gambar Pertanyaan ${activeQuestionIndex + 1}`}
+                    className="w-full max-h-60 sm:max-h-72 object-contain rounded-xl"
+                  />
+                  <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-900/75 text-white text-[10px] font-bold backdrop-blur-xs shadow-sm group-hover:bg-slate-900 transition-colors">
+                    <Icon name="zoom_in" className="text-[13px]" />
+                    <span>Perbesar</span>
+                  </span>
+                </button>
+              </div>
+            )}
 
             {/* Question Text (Centered bold clean typography like Gambar 1) */}
             <h1 className="text-lg sm:text-xl font-extrabold text-slate-800 text-center leading-snug mb-6 px-1">
@@ -1044,6 +1079,31 @@ export default function StudentQuizPage() {
           </button>
         </div>
       </dialog>
+      {/* ─── Lightbox Modal: Perbesar Gambar Soal ─── */}
+      {zoomedImageUrl && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pratinjau Gambar Soal"
+          onClick={() => setZoomedImageUrl(null)}
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+        >
+          <button
+            type="button"
+            onClick={() => setZoomedImageUrl(null)}
+            aria-label="Tutup pratinjau gambar"
+            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors"
+          >
+            <Icon name="close" className="text-[22px]" />
+          </button>
+          <img
+            src={zoomedImageUrl}
+            alt="Gambar Soal Diperbesar"
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-full max-h-[85vh] object-contain rounded-2xl shadow-2xl bg-white/5"
+          />
+        </div>
+      )}
     </div>
   );
 }

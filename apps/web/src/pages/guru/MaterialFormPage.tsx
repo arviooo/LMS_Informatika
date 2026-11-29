@@ -1,6 +1,6 @@
 import Swal from 'sweetalert2';
 import { useState, useEffect } from 'react';
-import { api } from '@lms/shared';
+import { api, formatStorageUrl } from '@lms/shared';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import Icon from '../../components/Icon';
@@ -14,6 +14,7 @@ interface QuizOption {
 interface QuizQuestion {
   temp_id: string;
   question_text: string;
+  image_path?: string | null;
   points: number;
   correct_answer: string;
   options: QuizOption[];
@@ -53,6 +54,7 @@ export default function MaterialFormPage() {
 
   // Track the question currently expanded for editing
   const [editingQuestionId, setEditingQuestionId] = useState<string | null>(null);
+  const [uploadingQuestionImageId, setUploadingQuestionImageId] = useState<string | null>(null);
 
   const [topics, setTopics] = useState<{id: number, title: string}[]>([]);
 
@@ -116,6 +118,7 @@ export default function MaterialFormPage() {
           questions: res.data.questions.map((q: any) => ({
             temp_id: Math.random().toString(36).substr(2, 9),
             question_text: q.question_text,
+            image_path: q.image_path || null,
             points: q.points,
             correct_answer: q.correct_answer,
             options: q.options || [
@@ -240,6 +243,7 @@ export default function MaterialFormPage() {
         {
           temp_id: newId,
           question_text: '',
+          image_path: null,
           points: 10,
           correct_answer: 'A',
           options: [
@@ -253,6 +257,27 @@ export default function MaterialFormPage() {
     }));
     setEditingQuestionId(newId);
     setActiveStep(2);
+  };
+
+  const handleUploadQuestionImage = async (tempId: string, file: File) => {
+    if (file.size > 5 * 1024 * 1024) {
+      Swal.fire('File Terlalu Besar', 'Ukuran gambar soal maksimal 5 MB.', 'warning');
+      return;
+    }
+
+    setUploadingQuestionImageId(tempId);
+    try {
+      const fd = new FormData();
+      fd.append('image', file);
+      const res = await api.post('/api/teacher/quizzes/upload-image', fd);
+      if (res.data?.image_path) {
+        updateQuestion(tempId, { image_path: res.data.image_path });
+      }
+    } catch (err: any) {
+      Swal.fire('Gagal', err?.response?.data?.message || 'Gagal mengunggah gambar soal.', 'error');
+    } finally {
+      setUploadingQuestionImageId(null);
+    }
   };
 
   const updateQuestion = (tempId: string, updates: Partial<QuizQuestion>) => {
@@ -557,7 +582,15 @@ export default function MaterialFormPage() {
                       <span className="w-8 h-8 rounded-full bg-surface-container-high text-on-surface-variant text-sm flex items-center justify-center font-bold flex-shrink-0">{index + 1}</span>
                       <div className="flex flex-col min-w-0 gap-0.5">
                         <span className="text-sm text-on-surface font-bold truncate">{q.question_text || '(Soal belum ditulis)'}</span>
-                        <span className="text-[11px] font-bold text-on-surface-variant">Kunci: {q.correct_answer} • <span className="text-primary">{q.points} Poin</span></span>
+                        <span className="text-[11px] font-bold text-on-surface-variant flex items-center gap-1.5 flex-wrap">
+                          <span>Kunci: {q.correct_answer} • <span className="text-primary">{q.points} Poin</span></span>
+                          {q.image_path && (
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px]">
+                              <Icon name="image" className="text-[12px]" />
+                              Ada Gambar
+                            </span>
+                          )}
+                        </span>
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5 flex-shrink-0 ml-3">
@@ -590,6 +623,85 @@ export default function MaterialFormPage() {
                       />
                       <span className="text-xs text-on-surface-variant font-bold">Poin</span>
                     </div>
+                  </div>
+
+                  {/* Gambar Soal Opsional (tampil di atas pertanyaan siswa) */}
+                  <div className="flex flex-col space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-sm text-on-surface-variant font-bold flex items-center gap-1.5">
+                        <Icon name="image" className="text-[17px] text-primary" />
+                        <span>Gambar Soal (Opsional)</span>
+                      </label>
+                      <span className="text-[11px] text-on-surface-variant">Kosongkan jika soal teks biasa</span>
+                    </div>
+
+                    {q.image_path ? (
+                      <div className="rounded-2xl border border-outline-variant/40 bg-surface-container-low p-3 flex flex-col gap-3">
+                        <div className="w-full rounded-xl bg-white border border-surface-variant/30 overflow-hidden flex items-center justify-center p-2">
+                          <img
+                            src={formatStorageUrl(q.image_path)}
+                            alt={`Gambar Soal ${index + 1}`}
+                            className="max-h-56 w-auto max-w-full object-contain rounded-lg"
+                          />
+                        </div>
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <span className="text-xs font-semibold text-emerald-700 flex items-center gap-1">
+                            <Icon name="check_circle" className="text-[15px]" />
+                            Gambar siap ditampilkan di atas soal
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <label className="px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-bold cursor-pointer flex items-center gap-1 transition-colors">
+                              <Icon name="swap_horiz" className="text-[15px]" />
+                              <span>{uploadingQuestionImageId === q.temp_id ? 'Mengunggah...' : 'Ganti Gambar'}</span>
+                              <input
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp,image/gif"
+                                className="hidden"
+                                disabled={uploadingQuestionImageId === q.temp_id}
+                                onChange={(e) => {
+                                  const f = e.target.files?.[0];
+                                  if (f) handleUploadQuestionImage(q.temp_id, f);
+                                  e.target.value = '';
+                                }}
+                              />
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => updateQuestion(q.temp_id, { image_path: null })}
+                              className="px-3 py-1.5 rounded-lg bg-error/10 hover:bg-error text-error hover:text-on-error text-xs font-bold flex items-center gap-1 transition-colors"
+                            >
+                              <Icon name="delete" className="text-[15px]" />
+                              <span>Hapus</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <label className={`flex items-center justify-center gap-3 p-4 rounded-2xl border-2 border-dashed border-outline-variant/60 bg-surface-container-low hover:bg-surface-container-highest transition-colors cursor-pointer ${uploadingQuestionImageId === q.temp_id ? 'opacity-60 pointer-events-none' : ''}`}>
+                        <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                          <Icon name={uploadingQuestionImageId === q.temp_id ? 'progress_activity' : 'add_photo_alternate'} className={`text-[22px] ${uploadingQuestionImageId === q.temp_id ? 'animate-spin' : ''}`} />
+                        </div>
+                        <div className="flex flex-col text-left">
+                          <span className="text-xs sm:text-sm font-bold text-on-surface">
+                            {uploadingQuestionImageId === q.temp_id ? 'Mengunggah gambar soal...' : 'Tambahkan Gambar Soal (Opsional)'}
+                          </span>
+                          <span className="text-[11px] text-on-surface-variant">
+                            Cocok untuk flowchart, ikon aplikasi, atau diagram • JPG, PNG, WEBP (Maks. 5MB)
+                          </span>
+                        </div>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp,image/gif"
+                          className="hidden"
+                          disabled={uploadingQuestionImageId === q.temp_id}
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) handleUploadQuestionImage(q.temp_id, f);
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                    )}
                   </div>
 
                   <div className="flex flex-col space-y-2">

@@ -62,6 +62,7 @@ Route::middleware(['auth:sanctum'])->prefix('teacher')->group(function () {
     // Quizzes
     Route::get('/materials/{id}/quiz', [TeacherQuizController::class, 'showByMaterial']);
     Route::post('/quizzes', [TeacherQuizController::class, 'store']);
+    Route::post('/quizzes/upload-image', [TeacherQuizController::class, 'uploadImage']);
     
     // Students Management
     Route::get('/students', [TeacherStudentController::class, 'index']);
