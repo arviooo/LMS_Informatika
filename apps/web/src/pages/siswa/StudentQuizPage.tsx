@@ -270,31 +270,53 @@ export default function StudentQuizPage() {
 
   const fetchQuiz = async () => {
     try {
+      // Pastikan siswa telah menyelesaikan Tahap 1 (Membaca Materi & Video) sebelum mengerjakan Kuis
+      const matRes = await api.get(`/api/student/materials/${id}`);
+      const hasReadMaterial =
+        Array.isArray(matRes.data?.student_progress) &&
+        matRes.data.student_progress.length > 0 &&
+        Boolean(matRes.data.student_progress[0].is_read);
+
       const res = await api.get(`/api/student/materials/${id}/quiz`);
 
       // If student already completed the quiz, show popup with last score and exit
       if (res.data.latest_attempt) {
+        const isPassed = Boolean(res.data.latest_attempt.is_passed);
         clearPersistedSession(res.data.id);
         Swal.fire({
-          title: 'Kuis Telah Diselesaikan!',
+          title: isPassed ? 'Kuis Telah Tuntas!' : 'Kuis Belum Tuntas',
           html: `
             <div style="font-size: 14px; text-align: center; padding: 6px 0;">
               <p style="margin-bottom: 12px; color: #4b5563;">Kamu telah menyelesaikan kuis ini dan sudah mengumpulkan jawaban.</p>
               <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 16px; padding: 16px; margin: 12px 0;">
                 <p style="font-size: 12px; color: #64748b; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;">Nilai Terakhir</p>
-                <p style="font-size: 38px; font-weight: 900; color: #1a2a4b; margin: 4px 0;">${res.data.latest_attempt.score}</p>
-                <span style="display: inline-block; padding: 4px 14px; border-radius: 9999px; font-size: 12px; font-weight: 700; ${res.data.latest_attempt.is_passed ? 'background: #dcfce7; color: #15803d;' : 'background: #fee2e2; color: #b91c1c;'}">
-                  ${res.data.latest_attempt.is_passed ? 'LULUS (TUNTAS)' : 'BELUM TUNTAS'}
+                <p style="font-size: 38px; font-weight: 900; color: ${isPassed ? '#15803d' : '#dc2626'}; margin: 4px 0;">${res.data.latest_attempt.score}</p>
+                <span style="display: inline-block; padding: 4px 14px; border-radius: 9999px; font-size: 12px; font-weight: 700; ${isPassed ? 'background: #dcfce7; color: #15803d;' : 'background: #fee2e2; color: #b91c1c;'}">
+                  ${isPassed ? 'LULUS (TUNTAS)' : 'BELUM TUNTAS'}
                 </span>
               </div>
             </div>
           `,
-          icon: 'info',
+          icon: isPassed ? 'success' : 'warning',
           confirmButtonText: 'Kembali ke Materi',
-          confirmButtonColor: '#1a2a4b',
+          confirmButtonColor: isPassed ? '#15803d' : '#dc2626',
           allowOutsideClick: false,
         }).then(() => {
           navigate(`/siswa/materi/${id}`);
+        });
+        return;
+      }
+
+      if (!hasReadMaterial) {
+        Swal.fire({
+          title: 'Tahap 2 Masih Terkunci 🔒',
+          text: 'Kamu harus menyelesaikan Tahap 1 (Membaca Materi & Video) terlebih dahulu sebelum mengerjakan kuis.',
+          icon: 'warning',
+          confirmButtonText: 'Buka Tahap 1 Sekarang',
+          confirmButtonColor: '#2563eb',
+          allowOutsideClick: false,
+        }).then(() => {
+          navigate(`/siswa/materi/${id}/baca`, { replace: true });
         });
         return;
       }
@@ -843,6 +865,8 @@ export default function StudentQuizPage() {
                   <img
                     src={formatStorageUrl(activeQuestion.image_path)}
                     alt={`Gambar Pertanyaan ${activeQuestionIndex + 1}`}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full max-h-60 sm:max-h-72 object-contain rounded-xl"
                   />
                   <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-900/75 text-white text-[10px] font-bold backdrop-blur-xs shadow-sm group-hover:bg-slate-900 transition-colors">

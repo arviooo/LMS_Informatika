@@ -90,7 +90,7 @@ export default function LoginForm({
           className="text-xs font-extrabold text-slate-800"
           htmlFor="student-nisn"
         >
-          {isGuru ? 'NIP atau Nama Pengguna Guru' : 'NISN atau Nama Pengguna Siswa'}
+          {isGuru ? 'NIP atau Nama Pengguna Guru' : 'NISN'}
         </label>
         <div className="relative flex items-center">
           <Icon
@@ -118,7 +118,7 @@ export default function LoginForm({
             `}
             id="student-nisn"
             name="nisn"
-            placeholder={isGuru ? 'Masukkan NIP atau username guru' : 'Masukkan 10 digit NISN siswa'}
+            placeholder={isGuru ? 'Masukkan NIP atau username guru' : 'Masukkan NISN siswa'}
             required
             type="text"
             value={nisn}

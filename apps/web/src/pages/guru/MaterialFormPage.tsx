@@ -6,6 +6,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Icon from '../../components/Icon';
 import { FormPageSkeleton } from '../../components/ui/PageSkeleton';
 import RichTextEditor from '../../components/ui/RichTextEditor';
+import { compressImageFile } from '../../lib/imageCompressor';
 interface QuizOption {
   id: string;
   text: string;
@@ -260,15 +261,16 @@ export default function MaterialFormPage() {
   };
 
   const handleUploadQuestionImage = async (tempId: string, file: File) => {
-    if (file.size > 5 * 1024 * 1024) {
-      Swal.fire('File Terlalu Besar', 'Ukuran gambar soal maksimal 5 MB.', 'warning');
+    if (file.size > 10 * 1024 * 1024) {
+      Swal.fire('File Terlalu Besar', 'Ukuran gambar soal maksimal 10 MB.', 'warning');
       return;
     }
 
     setUploadingQuestionImageId(tempId);
     try {
+      const optimizedFile = await compressImageFile(file, { maxDimension: 1280, quality: 0.82 });
       const fd = new FormData();
-      fd.append('image', file);
+      fd.append('image', optimizedFile);
       const res = await api.post('/api/teacher/quizzes/upload-image', fd);
       if (res.data?.image_path) {
         updateQuestion(tempId, { image_path: res.data.image_path });
@@ -497,9 +499,13 @@ export default function MaterialFormPage() {
                   type="file" 
                   accept="image/*,.pdf,.docx,.doc"
                   className="hidden" 
-                  onChange={(e) => {
+                  onChange={async (e) => {
                     if (e.target.files && e.target.files.length > 0) {
-                      setSelectedFile(e.target.files[0]);
+                      const rawFile = e.target.files[0];
+                      const optimized = rawFile.type.startsWith('image/')
+                        ? await compressImageFile(rawFile, { maxDimension: 1400, quality: 0.82 })
+                        : rawFile;
+                      setSelectedFile(optimized);
                     }
                   }} 
                 />

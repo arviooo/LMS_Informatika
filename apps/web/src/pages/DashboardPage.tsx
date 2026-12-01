@@ -257,35 +257,46 @@ export default function DashboardPage() {
                         topic.materials.map((material: any) => {
                           const isRead = material.student_progress && material.student_progress.length > 0 && material.student_progress[0].is_read;
                           const hasQuiz = !!material.quiz;
-                          const hasQuizAttempt = hasQuiz && material.quiz.attempts && material.quiz.attempts.length > 0;
-                          const isFullyDone = isRead && (!hasQuiz || hasQuizAttempt);
+                          const attempts = hasQuiz && Array.isArray(material.quiz.attempts) ? material.quiz.attempts : [];
+                          const hasQuizAttempt = attempts.length > 0;
+                          const latestAttempt = hasQuizAttempt ? attempts[attempts.length - 1] : null;
+                          const isQuizPassed = !hasQuiz || Boolean(latestAttempt?.is_passed);
+                          const isQuizFailed = hasQuiz && hasQuizAttempt && !latestAttempt?.is_passed;
+                          const isFullyPassed = isRead && (!hasQuiz || (hasQuizAttempt && isQuizPassed));
                           
                           return (
                             <button
                               key={material.id}
                               onClick={() => navigate(`/siswa/materi/${material.id}`)}
-                              className={`flex items-center justify-between p-3 rounded-xl bg-white/85 border border-slate-200/70 ${palette.itemHover} transition-all text-left shadow-2xs active:scale-[0.99]`}
+                              className={`flex items-center justify-between p-3 rounded-xl border transition-all text-left shadow-2xs active:scale-[0.99] ${
+                                isQuizFailed
+                                  ? 'bg-rose-50/80 border-rose-200 hover:bg-rose-50'
+                                  : `bg-white/85 border-slate-200/70 ${palette.itemHover}`
+                              }`}
                             >
                               <div className="flex items-center gap-3 min-w-0">
                                 <div className={`relative shrink-0 w-9 h-9 rounded-xl flex items-center justify-center ${
-                                  isFullyDone
+                                  isFullyPassed
                                     ? 'bg-emerald-100 text-emerald-700 border border-emerald-300'
+                                    : isQuizFailed
+                                    ? 'bg-rose-100 text-rose-700 border border-rose-300'
                                     : palette.iconActive
                                 }`}>
-                                  <Icon name={isFullyDone ? 'check_circle' : 'menu_book'} className="text-[19px]" />
-                                  {!isFullyDone && (
+                                  <Icon name={isFullyPassed ? 'check_circle' : isQuizFailed ? 'warning' : 'menu_book'} className="text-[19px]" />
+                                  {!isFullyPassed && !isQuizFailed && (
                                     <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-orange-500 rounded-full border-2 border-white shadow-sm animate-pulse"></span>
                                   )}
                                 </div>
                                 <div className="flex flex-col min-w-0">
-                                  <span className={`text-sm font-extrabold truncate ${isFullyDone ? 'text-emerald-900' : 'text-slate-900'}`}>{material.title}</span>
+                                  <span className={`text-sm font-extrabold truncate ${isFullyPassed ? 'text-emerald-900' : isQuizFailed ? 'text-rose-900' : 'text-slate-900'}`}>{material.title}</span>
                                   <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1">
                                     <Icon name="schedule" className="text-[12px] text-amber-600" /> {material.estimated_read_time} mnt
-                                    {isFullyDone && <span className="text-emerald-600 font-bold ml-1">• Tuntas ✓</span>}
+                                    {isFullyPassed && <span className="text-emerald-600 font-bold ml-1">• Tuntas ✓</span>}
+                                    {isQuizFailed && <span className="text-rose-600 font-bold ml-1">• Belum Tuntas</span>}
                                   </span>
                                 </div>
                               </div>
-                              <Icon name="chevron_right" className="text-slate-400 text-[20px]" />
+                              <Icon name="chevron_right" className={isQuizFailed ? 'text-rose-400 text-[20px]' : 'text-slate-400 text-[20px]'} />
                             </button>
                           );
                         })

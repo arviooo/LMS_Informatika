@@ -120,7 +120,7 @@ export async function login(credentials: LoginCredentials): Promise<AuthResult> 
       msg =
         credentials.role === 'guru'
           ? 'NIP / Nama Pengguna atau kata sandi salah.'
-          : 'NISN / Nama Pengguna atau kata sandi salah.';
+          : 'NISN atau kata sandi salah.';
     } else if (error.response?.data?.message) {
       msg = error.response.data.message;
     }

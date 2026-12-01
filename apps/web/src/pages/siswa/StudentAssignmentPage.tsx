@@ -9,6 +9,7 @@ import RichTextRenderer from '../../components/ui/RichTextRenderer';
 import HeaderBar from '../../components/dashboard/HeaderBar';
 import { AssignmentDetailSkeleton } from '../../components/ui/PageSkeleton';
 import { stripMarkdown } from '../../lib/textUtils';
+import { compressImageFile } from '../../lib/imageCompressor';
 
 export default function StudentAssignmentPage() {
   const { id } = useParams();
@@ -69,9 +70,12 @@ export default function StudentAssignmentPage() {
     setMotivationText(texts[Math.floor(Math.random() * texts.length)]);
   }, [id]);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0];
+      const rawFile = e.target.files[0];
+      const file = rawFile.type.startsWith('image/')
+        ? await compressImageFile(rawFile, { maxDimension: 1400, quality: 0.8 })
+        : rawFile;
       setSelectedFile(file);
       if (file.type.startsWith('image/')) {
         setPreviewUrl(URL.createObjectURL(file));

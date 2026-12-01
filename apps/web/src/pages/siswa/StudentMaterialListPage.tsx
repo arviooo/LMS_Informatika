@@ -117,8 +117,12 @@ export default function StudentMaterialListPage() {
                     {topic.materials && topic.materials.map((materi: any) => {
                       const isRead = materi.student_progress && materi.student_progress.length > 0 && materi.student_progress[0].is_read;
                       const hasQuiz = !!materi.quiz;
-                      const hasQuizAttempt = hasQuiz && materi.quiz.attempts && materi.quiz.attempts.length > 0;
-                      const isFullyDone = isRead && (!hasQuiz || hasQuizAttempt);
+                      const attempts = hasQuiz && Array.isArray(materi.quiz.attempts) ? materi.quiz.attempts : [];
+                      const hasQuizAttempt = attempts.length > 0;
+                      const latestAttempt = hasQuizAttempt ? attempts[attempts.length - 1] : null;
+                      const isQuizPassed = !hasQuiz || Boolean(latestAttempt?.is_passed);
+                      const isQuizFailed = hasQuiz && hasQuizAttempt && !latestAttempt?.is_passed;
+                      const isFullyPassed = isRead && (!hasQuiz || (hasQuizAttempt && isQuizPassed));
                       const isLocked = lockedMap.get(materi.id);
 
                       return (
@@ -134,8 +138,10 @@ export default function StudentMaterialListPage() {
                           className={`flex items-center gap-4 p-4 rounded-2xl transition-all text-left ${
                             isLocked
                               ? 'bg-slate-100/90 opacity-75 cursor-not-allowed border-2 border-slate-200'
-                              : isFullyDone
+                              : isFullyPassed
                               ? 'bg-gradient-to-r from-emerald-50 to-teal-50/70 hover:from-emerald-100/80 hover:to-teal-100/70 border-2 border-emerald-300 shadow-xs'
+                              : isQuizFailed
+                              ? 'bg-gradient-to-r from-rose-50 to-orange-50/70 hover:from-rose-100/80 hover:to-orange-100/70 border-2 border-rose-300 shadow-xs'
                               : palette.activeItem
                           }`}
                         >
@@ -143,27 +149,30 @@ export default function StudentMaterialListPage() {
                             <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
                               isLocked
                                 ? 'bg-slate-200 text-slate-500'
-                                : isFullyDone
+                                : isFullyPassed
                                 ? 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm'
+                                : isQuizFailed
+                                ? 'bg-gradient-to-br from-rose-500 to-orange-500 text-white shadow-sm'
                                 : palette.activeIcon
                             }`}>
-                              <Icon name={isLocked ? 'lock' : isFullyDone ? 'check_circle' : 'menu_book'} />
+                              <Icon name={isLocked ? 'lock' : isFullyPassed ? 'check_circle' : isQuizFailed ? 'warning' : 'menu_book'} />
                             </div>
-                            {!isFullyDone && !isLocked && (
+                            {!isFullyPassed && !isQuizFailed && !isLocked && (
                               <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-orange-500 rounded-full border-2 border-white shadow-sm animate-pulse"></span>
                             )}
                           </div>
                           <div className="flex-1 min-w-0">
-                            <h3 className={`text-sm font-black truncate ${isLocked ? 'text-slate-500' : isFullyDone ? 'text-emerald-950' : 'text-slate-900'}`}>
+                            <h3 className={`text-sm font-black truncate ${isLocked ? 'text-slate-500' : isFullyPassed ? 'text-emerald-950' : isQuizFailed ? 'text-rose-950' : 'text-slate-900'}`}>
                               {materi.title}
                             </h3>
                             <p className="text-xs font-semibold text-slate-500 truncate flex items-center gap-1.5 mt-0.5">
                               <AnimatedVisual type={materi.type === 'video' ? 'video' : 'book'} className="w-3.5 h-3.5" />
                               <span>{materi.type === 'video' ? 'Video Pembelajaran' : 'Materi Visual'}</span>
-                              {isFullyDone && <span className="px-2 py-0.2 rounded-full bg-emerald-200/80 text-emerald-900 text-[10px] font-black">Tuntas ✓</span>}
+                              {isFullyPassed && <span className="px-2 py-0.2 rounded-full bg-emerald-200/80 text-emerald-900 text-[10px] font-black">Tuntas ✓</span>}
+                              {isQuizFailed && <span className="px-2 py-0.2 rounded-full bg-rose-100 text-rose-800 border border-rose-200 text-[10px] font-black">Belum Tuntas</span>}
                             </p>
                           </div>
-                          <Icon name={isLocked ? 'lock' : 'chevron_right'} className={isLocked ? 'text-slate-400' : 'text-slate-500'} />
+                          <Icon name={isLocked ? 'lock' : 'chevron_right'} className={isLocked ? 'text-slate-400' : isQuizFailed ? 'text-rose-500' : 'text-slate-500'} />
                         </button>
                       );
                     })}

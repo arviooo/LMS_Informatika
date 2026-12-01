@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import Swal from 'sweetalert2';
 import { api, backendUrl } from '@lms/shared';
 
 import Icon from '../../components/Icon';
@@ -70,17 +71,19 @@ export default function StudentMaterialContentPage() {
   const proceedToNextStep = async () => {
     if (!isRead) {
       const result = await Swal.fire({
-        title: 'Yakin Ingin Kembali?',
-        text: "Kamu belum menandai centang 'Saya Telah Memahami Materi Ini'.",
+        title: 'Selesaikan Tahap 1 Dulu 🔒',
+        text: "Kamu belum menandai centang 'Saya Telah Memahami Materi Ini'. Kuis akan tetap terkunci sampai tahap membaca materi ditandai selesai.",
         icon: 'warning',
         showCancelButton: true,
-        confirmButtonText: 'Ya, Lanjutkan',
-        cancelButtonText: 'Batal',
-        confirmButtonColor: '#1a2a4b'
+        confirmButtonText: 'Tandai Selesai & Lanjutkan',
+        cancelButtonText: 'Baca Materi Lagi',
+        confirmButtonColor: '#2563eb',
+        cancelButtonColor: '#64748b',
       });
       if (!result.isConfirmed) return;
+      await handleProgressUpdate(true);
     }
-    // Go back to the step-by-step module details
+    // Go back to the step-by-step module details (Stage 2 Quiz is now unlocked!)
     navigate(`/siswa/materi/${id}`);
   };
 
@@ -258,6 +261,8 @@ export default function StudentMaterialContentPage() {
                         <img 
                           src={getDynamicUrl(material.attachment_path)} 
                           alt="Lampiran Materi" 
+                          loading="lazy"
+                          decoding="async"
                           className="w-full h-48 sm:h-64 object-cover transition-transform duration-500 group-hover:scale-105"
                         />
                         <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors flex items-center justify-center">
